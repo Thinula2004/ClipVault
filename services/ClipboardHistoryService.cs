@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Linq;
 using ClipVault.Models;
 
 namespace ClipVault.Services
@@ -37,8 +38,13 @@ namespace ClipVault.Services
             if (string.IsNullOrWhiteSpace(text))
                 return;
 
-            // Move duplicate entries to the top
-            items.RemoveAll(item => item.Text == text);
+            if (items.Count > 0 && !items[0].IsImage && items[0].Text == text)
+            {
+                items[0].CopiedAt = DateTime.Now;
+                Save();
+                HistoryChanged?.Invoke();
+                return;
+            }
 
             items.Insert(0, new ClipboardItem
             {
@@ -46,14 +52,39 @@ namespace ClipVault.Services
                 CopiedAt = DateTime.Now
             });
 
-            // Keep only the latest 20 entries
+            TrimAndNotify();
+        }
+
+        public void AddImage(byte[] imageData)
+        {
+            if (imageData.Length == 0)
+                return;
+
+            if (items.Count > 0 && items[0].IsImage && items[0].ImageData!.SequenceEqual(imageData))
+            {
+                items[0].CopiedAt = DateTime.Now;
+                Save();
+                HistoryChanged?.Invoke();
+                return;
+            }
+
+            items.Insert(0, new ClipboardItem
+            {
+                ImageData = imageData,
+                CopiedAt = DateTime.Now
+            });
+
+            TrimAndNotify();
+        }
+
+        private void TrimAndNotify()
+        {
             if (items.Count > MAX_ITEMS)
             {
                 items.RemoveAt(items.Count - 1);
             }
 
             Save();
-
             HistoryChanged?.Invoke();
         }
 

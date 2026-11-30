@@ -1,95 +1,379 @@
 ﻿<Window x:Class="ClipVault.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="clr-namespace:ClipVault.Controls"
         Title="ClipVault"
-        Height="600"
-        Width="400"
+        Height="640"
+        Icon="assets/ClipVault.ico"
+        Width="428"
         WindowStyle="None"
         ResizeMode="NoResize"
-        WindowStartupLocation="CenterScreen">
+        AllowsTransparency="True"
+        Background="Transparent"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        TextOptions.TextFormattingMode="Ideal"
+        UseLayoutRounding="True">
 
-    <Grid Margin="25">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
+    <Window.Resources>
 
-        <Grid Grid.Row="0" Margin="0,0,0,20">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
+        <!-- Palette -->
+        <SolidColorBrush x:Key="WindowBrush"
+                         Color="#14161B"/>
+        <SolidColorBrush x:Key="WindowBorder"
+                         Color="#272B35"/>
+        <SolidColorBrush x:Key="PanelBrush"
+                         Color="#1A1D24"/>
+        <SolidColorBrush x:Key="CardBrush"
+                         Color="#232732"/>
+        <SolidColorBrush x:Key="CardHoverBrush"
+                         Color="#2B303D"/>
+        <SolidColorBrush x:Key="CardBorder"
+                         Color="#2E3340"/>
+        <SolidColorBrush x:Key="TextPrimary"
+                         Color="#E7E9EE"/>
+        <SolidColorBrush x:Key="TextMuted"
+                         Color="#7F8594"/>
+        <SolidColorBrush x:Key="AccentBrush"
+                         Color="#E0A84B"/>
+        <SolidColorBrush x:Key="ThumbBrush"
+                         Color="#3A4050"/>
+        <SolidColorBrush x:Key="ThumbHoverBrush"
+                         Color="#5A6174"/>
 
-            <StackPanel Grid.Column="0"
-                        VerticalAlignment="Center"
-                        MouseLeftButtonDown="Header_MouseLeftButtonDown">
-                <TextBlock Text="ClipVault"
-                           FontSize="28"
-                           FontWeight="Bold"/>
+        <!-- Scrollbar: thin rounded thumb, no arrows, no track -->
+        <Style x:Key="ScrollThumbStyle"
+               TargetType="Thumb">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border x:Name="Pill"
+                                Background="{StaticResource ThumbBrush}"
+                                CornerRadius="3"
+                                Margin="2,0"/>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver"
+                                     Value="True">
+                                <Setter TargetName="Pill"
+                                        Property="Background"
+                                        Value="{StaticResource ThumbHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsDragging"
+                                     Value="True">
+                                <Setter TargetName="Pill"
+                                        Property="Background"
+                                        Value="{StaticResource AccentBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
-                <TextBlock Text="Your 20 most recent copied text items"
-                           FontSize="14"
-                           Foreground="Gray"
-                           Margin="0,5,0,0"/>
-            </StackPanel>
+        <Style x:Key="ScrollTrackButtonStyle"
+               TargetType="RepeatButton">
+            <Setter Property="Focusable"
+                    Value="False"/>
+            <Setter Property="IsTabStop"
+                    Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="Transparent"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
-            <Button Grid.Column="1"
-                    Content="×"
-                    Width="36"
-                    Height="36"
-                    Margin="8,0,0,0"
-                    VerticalAlignment="Top"
-                    FontSize="24"
-                    Foreground="#555555"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    Cursor="Hand"
-                    ToolTip="Close"
-                    Click="CloseButton_Click"/>
-        </Grid>
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width"
+                    Value="10"/>
+            <Setter Property="Background"
+                    Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent">
+                            <Track x:Name="PART_Track"
+                                   IsDirectionReversed="True">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageUpCommand"
+                                                  Style="{StaticResource ScrollTrackButtonStyle}"/>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Style="{StaticResource ScrollThumbStyle}"/>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageDownCommand"
+                                                  Style="{StaticResource ScrollTrackButtonStyle}"/>
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
-        <Border Grid.Row="1"
-                Background="#F3F4F6"
-                CornerRadius="12"
-                Padding="20">
+        <!-- Smooth wheel scrolling viewer -->
+        <Style x:Key="SmoothScrollStyle"
+               TargetType="ctl:SmoothScrollViewer">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ctl:SmoothScrollViewer">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
+                                                    Grid.Column="0"
+                                                    CanContentScroll="{TemplateBinding CanContentScroll}"/>
+                            <ScrollBar x:Name="PART_VerticalScrollBar"
+                                       Grid.Column="1"
+                                       Margin="4,0,0,0"
+                                       Orientation="Vertical"
+                                       Maximum="{TemplateBinding ScrollableHeight}"
+                                       ViewportSize="{TemplateBinding ViewportHeight}"
+                                       Value="{TemplateBinding VerticalOffset}"
+                                       Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
-            <DockPanel>
-                <TextBlock x:Name="HistoryEmptyMessage"
-                           Text="Copy text to see it here."
-                           FontSize="14"
-                           Foreground="#666666"
-                           DockPanel.Dock="Top"
-                           Margin="0,0,0,10"/>
+        <!-- History list -->
+        <Style x:Key="HistoryListStyle"
+               TargetType="ListBox">
+            <Setter Property="Background"
+                    Value="Transparent"/>
+            <Setter Property="BorderThickness"
+                    Value="0"/>
+            <Setter Property="Focusable"
+                    Value="False"/>
+            <Setter Property="HorizontalContentAlignment"
+                    Value="Stretch"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility"
+                    Value="Disabled"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBox">
+                        <ctl:SmoothScrollViewer Style="{StaticResource SmoothScrollStyle}"
+                                                Focusable="False"
+                                                CanContentScroll="False"
+                                                HorizontalScrollBarVisibility="Disabled"
+                                                VerticalScrollBarVisibility="Auto">
+                            <ItemsPresenter/>
+                        </ctl:SmoothScrollViewer>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
-                <ListBox x:Name="HistoryList"
-                         BorderThickness="0"
-                         Background="Transparent"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Border Background="White"
-                                    CornerRadius="6"
-                                    Padding="12"
-                                    Margin="0,0,0,8"
-                                    Cursor="Hand"
-                                    MouseLeftButtonUp="HistoryItem_MouseLeftButtonUp">
+        <Style x:Key="HistoryItemStyle"
+               TargetType="ListBoxItem">
+            <Setter Property="Cursor"
+                    Value="Hand"/>
+            <Setter Property="Focusable"
+                    Value="False"/>
+            <Setter Property="HorizontalContentAlignment"
+                    Value="Stretch"/>
+            <EventSetter Event="MouseLeftButtonUp"
+                         Handler="HistoryItem_MouseLeftButtonUp"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Card"
+                                Background="{StaticResource CardBrush}"
+                                BorderBrush="{StaticResource CardBorder}"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Margin="0,0,0,8"
+                                ClipToBounds="True">
+                            <Grid>
+                                <Rectangle x:Name="Edge"
+                                           Width="3"
+                                           RadiusX="1.5"
+                                           RadiusY="1.5"
+                                           HorizontalAlignment="Left"
+                                           Margin="0,12,0,12"
+                                           Fill="{StaticResource AccentBrush}"
+                                           Opacity="0"/>
+                                <ContentPresenter Margin="16,12,14,12"
+                                                  HorizontalAlignment="Stretch"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver"
+                                     Value="True">
+                                <Setter TargetName="Card"
+                                        Property="Background"
+                                        Value="{StaticResource CardHoverBrush}"/>
+                                <Setter TargetName="Edge"
+                                        Property="Opacity"
+                                        Value="1"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Close button -->
+        <Style x:Key="CloseButtonStyle"
+               TargetType="Button">
+            <Setter Property="Foreground"
+                    Value="{StaticResource TextMuted}"/>
+            <Setter Property="Cursor"
+                    Value="Hand"/>
+            <Setter Property="Focusable"
+                    Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg"
+                                CornerRadius="8"
+                                Background="Transparent">
+                            <Path Data="M0,0 L10,10 M10,0 L0,10"
+                                  Stroke="{TemplateBinding Foreground}"
+                                  StrokeThickness="1.5"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round"
+                                  Stretch="None"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver"
+                                     Value="True">
+                                <Setter TargetName="Bg"
+                                        Property="Background"
+                                        Value="#2B303D"/>
+                                <Setter Property="Foreground"
+                                        Value="{StaticResource TextPrimary}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <!-- Outer shell: rounded, bordered, with soft shadow -->
+    <Border Margin="14"
+            Background="{StaticResource WindowBrush}"
+            BorderBrush="{StaticResource WindowBorder}"
+            BorderThickness="1"
+            CornerRadius="16">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="24"
+                              ShadowDepth="0"
+                              Opacity="0.55"
+                              Color="Black"/>
+        </Border.Effect>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Header: the whole strip (including the padding above the title) drags the window -->
+            <Grid Grid.Row="0"
+                  Background="Transparent"
+                  Cursor="SizeAll"
+                  MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0"
+                            Margin="24,22,0,18">
+                    <TextBlock Text="ClipVault"
+                               FontFamily="Segoe UI Variable Display, Segoe UI"
+                               FontSize="26"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimary}"/>
+                    <TextBlock Text="Your 20 most recent copied text items"
+                               FontSize="13"
+                               Foreground="{StaticResource TextMuted}"
+                               Margin="0,4,0,0"/>
+                </StackPanel>
+
+                <Button Grid.Column="1"
+                        Width="34"
+                        Height="34"
+                        Margin="0,14,14,0"
+                        VerticalAlignment="Top"
+                        Style="{StaticResource CloseButtonStyle}"
+                        ToolTip="Close"
+                        Click="CloseButton_Click"/>
+            </Grid>
+
+            <!-- List area -->
+            <Border Grid.Row="1"
+                    Margin="14,0,14,14"
+                    Background="{StaticResource PanelBrush}"
+                    CornerRadius="12"
+                    Padding="12,12,4,4">
+                <Grid>
+                    <StackPanel x:Name="HistoryEmptyMessage"
+                                VerticalAlignment="Center"
+                                HorizontalAlignment="Center"
+                                Margin="0,0,8,24">
+                        <TextBlock Text="Nothing copied yet"
+                                   FontSize="16"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimary}"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Text="Copy some text and it will show up here."
+                                   FontSize="13"
+                                   Foreground="{StaticResource TextMuted}"
+                                   Margin="0,6,0,0"
+                                   HorizontalAlignment="Center"/>
+                    </StackPanel>
+
+                    <ListBox x:Name="HistoryList"
+                             Style="{StaticResource HistoryListStyle}"
+                             ItemContainerStyle="{StaticResource HistoryItemStyle}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
                                 <StackPanel>
-                                    <TextBlock Text="{Binding PreviewText}"
-                                               FontSize="14"
-                                               TextWrapping="Wrap"
-                                               Foreground="#333333"/>
+                                    <Image x:Name="ImagePreview"
+                                           Source="{Binding ImagePreview}"
+                                           Width="150"
+                                           Height="100"
+                                           MaxWidth="150"
+                                           MaxHeight="100"
+                                           Stretch="Uniform"
+                                           HorizontalAlignment="Left"
+                                           Visibility="Collapsed"/>
+                                    <!-- No wrapping: long lines are cut with an ellipsis at the container edge -->
+                                    <TextBlock x:Name="TextPreview"
+                                               Text="{Binding PreviewText}"
+                                               FontFamily="Cascadia Mono, Consolas"
+                                               FontSize="12.5"
+                                               LineHeight="19"
+                                               TextWrapping="NoWrap"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{StaticResource TextPrimary}"/>
                                     <TextBlock Text="{Binding CopiedAt, StringFormat='{}{0:yyyy-MM-dd HH:mm:ss}'}"
                                                FontSize="11"
-                                               Foreground="#777777"
-                                               Margin="0,6,0,0"/>
+                                               Foreground="{StaticResource TextMuted}"
+                                               Margin="0,8,0,0"/>
                                 </StackPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </DockPanel>
-
-        </Border>
-    </Grid>
-
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsImage}" Value="True">
+                                        <Setter TargetName="ImagePreview" Property="Visibility" Value="Visible"/>
+                                        <Setter TargetName="TextPreview" Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
 </Window>

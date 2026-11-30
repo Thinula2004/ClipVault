@@ -1,8 +1,10 @@
 
 using System;
 using System.Runtime.InteropServices;
+using System.IO;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media.Imaging;
 
 namespace ClipVault.Services
 {
@@ -14,6 +16,7 @@ namespace ClipVault.Services
         private readonly HwndSource source;
 
         public event Action<string>? ClipboardTextChanged;
+        public event Action<byte[]>? ClipboardImageChanged;
 
         public ClipboardMonitor(Window window)
         {
@@ -47,7 +50,19 @@ namespace ClipVault.Services
         {
             try
             {
-                if (System.Windows.Clipboard.ContainsText())
+                if (System.Windows.Clipboard.ContainsImage())
+                {
+                    var image = System.Windows.Clipboard.GetImage();
+                    if (image is not null)
+                    {
+                        var encoder = new PngBitmapEncoder();
+                        encoder.Frames.Add(BitmapFrame.Create(image));
+                        using var stream = new MemoryStream();
+                        encoder.Save(stream);
+                        ClipboardImageChanged?.Invoke(stream.ToArray());
+                    }
+                }
+                else if (System.Windows.Clipboard.ContainsText())
                 {
                     string text = System.Windows.Clipboard.GetText();
 

@@ -56,6 +56,7 @@ namespace ClipVault
         {
             clipboardMonitor = new ClipboardMonitor(this);
             clipboardMonitor.ClipboardTextChanged += OnClipboardTextChanged;
+            clipboardMonitor.ClipboardImageChanged += OnClipboardImageChanged;
 
             hotkeyService = new GlobalHotkeyService(
                 new System.Windows.Interop.WindowInteropHelper(this).Handle
@@ -85,13 +86,29 @@ namespace ClipVault
             }
 
             e.Handled = true;
-            System.Windows.Clipboard.SetText(item.Text);
+            if (item.IsImage)
+            {
+                if (item.CreateImageSource() is { } image)
+                {
+                    System.Windows.Clipboard.SetImage(image);
+                }
+            }
+            else
+            {
+                System.Windows.Clipboard.SetText(item.Text);
+            }
+
             WindowState = WindowState.Minimized;
         }
 
         private void OnClipboardTextChanged(string text)
         {
             historyService.Add(text);
+        }
+
+        private void OnClipboardImageChanged(byte[] imageData)
+        {
+            historyService.AddImage(imageData);
         }
 
         private void OnHistoryChanged()
@@ -123,13 +140,21 @@ namespace ClipVault
 
             trayIcon = new Forms.NotifyIcon
             {
-                Icon = Drawing.SystemIcons.Application,
+                Icon = LoadTrayIcon(),
                 Text = "ClipVault",
                 ContextMenuStrip = menu,
                 Visible = true
             };
 
             trayIcon.DoubleClick += (s, e) => ShowWindow();
+        }
+
+        private static Drawing.Icon LoadTrayIcon()
+        {
+            var uri = new Uri("pack://application:,,,/assets/ClipVault.ico");
+            using var stream = System.Windows.Application.GetResourceStream(uri)?.Stream
+                ?? throw new InvalidOperationException("The ClipVault tray icon resource could not be loaded.");
+            return new Drawing.Icon(stream);
         }
 
         private void ShowWindow()
