@@ -1,23 +1,176 @@
-﻿using System.Text;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
+﻿
+using System;
 using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
+using System.Windows;
+using ClipVault.Services;
+using ClipVault.Models;
+using Forms = System.Windows.Forms;
+using Drawing = System.Drawing;
+using System.ComponentModel;
 
-namespace ClipVault;
-
-/// <summary>
-/// Interaction logic for MainWindow.xaml
-/// </summary>
-public partial class MainWindow : Window
+namespace ClipVault
 {
-    public MainWindow()
+    public partial class MainWindow : Window
     {
-        InitializeComponent();
+        private Forms.NotifyIcon? trayIcon;
+
+        private bool allowExit = false;
+        private ClipboardMonitor? clipboardMonitor;
+        private GlobalHotkeyService? hotkeyService;
+
+        private readonly ClipboardHistoryService historyService = new();
+
+        public MainWindow()
+        {
+            InitializeComponent();
+
+            OnHistoryChanged();
+
+            InitializeTrayIcon();
+
+            SourceInitialized += MainWindow_SourceInitialized;
+            historyService.HistoryChanged += OnHistoryChanged;
+
+            Closing += MainWindow_Closing;
+
+        }
+
+        private void MainWindow_Closing(
+            object? sender,
+        CancelEventArgs e)
+        {
+            if (!allowExit)
+            {
+                e.Cancel = true;
+                HideWindow();
+            }
+            else
+            {
+                clipboardMonitor?.Dispose();
+                hotkeyService?.Dispose();
+                trayIcon?.Dispose();
+            }
+        }
+
+        private void MainWindow_SourceInitialized(object? sender, EventArgs e)
+        {
+            clipboardMonitor = new ClipboardMonitor(this);
+            clipboardMonitor.ClipboardTextChanged += OnClipboardTextChanged;
+
+            hotkeyService = new GlobalHotkeyService(
+                new System.Windows.Interop.WindowInteropHelper(this).Handle
+            );
+
+            hotkeyService.HotkeyPressed += ShowWindow;
+        }
+
+        private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ButtonState == MouseButtonState.Pressed)
+            {
+                DragMove();
+            }
+        }
+
+        private void CloseButton_Click(object sender, RoutedEventArgs e)
+        {
+            Close();
+        }
+
+        private void HistoryItem_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is not FrameworkElement { DataContext: ClipboardItem item })
+            {
+                return;
+            }
+
+            e.Handled = true;
+            System.Windows.Clipboard.SetText(item.Text);
+            WindowState = WindowState.Minimized;
+        }
+
+        private void OnClipboardTextChanged(string text)
+        {
+            historyService.Add(text);
+        }
+
+        private void OnHistoryChanged()
+        {
+            HistoryList.ItemsSource = historyService.Items.ToList();
+            HistoryEmptyMessage.Visibility = historyService.Items.Count == 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        private void MainWindow_Closed(object? sender, EventArgs e)
+        {
+            clipboardMonitor?.Dispose();
+        }
+
+        private void InitializeTrayIcon()
+        {
+            var menu = new Forms.ContextMenuStrip();
+
+            var openItem = new Forms.ToolStripMenuItem("Open ClipVault");
+            openItem.Click += (s, e) => ShowWindow();
+
+            var exitItem = new Forms.ToolStripMenuItem("Exit");
+            exitItem.Click += (s, e) => ExitApplication();
+
+            menu.Items.Add(openItem);
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            menu.Items.Add(exitItem);
+
+            trayIcon = new Forms.NotifyIcon
+            {
+                Icon = Drawing.SystemIcons.Application,
+                Text = "ClipVault",
+                ContextMenuStrip = menu,
+                Visible = true
+            };
+
+            trayIcon.DoubleClick += (s, e) => ShowWindow();
+        }
+
+        private void ShowWindow()
+        {
+            ShowInTaskbar = true;
+
+            Show();
+
+            if (WindowState == WindowState.Minimized)
+                WindowState = WindowState.Normal;
+
+            Activate();
+        }
+
+        private void HideWindow()
+        {
+            Hide();
+            ShowInTaskbar = false;
+        }
+
+        private void ExitApplication()
+        {
+            allowExit = true;
+
+            trayIcon?.Dispose();
+            trayIcon = null;
+
+            Close();
+        }
+
+
+        public void StartInBackground()
+        {
+            ShowInTaskbar = false;
+
+            Show();
+
+            Hide();
+        }
+
     }
+
+
 }
